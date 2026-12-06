@@ -14,7 +14,8 @@ export default {
   const url = new URL(request.url);
   const cors = { "content-type":"application/json; charset=utf-8", "cache-control":"no-store" };
   if (request.method === "OPTIONS") return new Response(null,{status:204,headers:{...cors,"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"content-type"}});
-  if (url.pathname !== "/api/chat" || request.method !== "POST") return new Response("Not found",{status:404});
+  if (url.pathname !== "/api/chat") return env.ASSETS.fetch(request);
+  if (request.method !== "POST") return new Response("Method not allowed",{status:405});
   if (!env.AI) return Response.json({error:"لم يتم إعداد ربط Workers AI في إعدادات Cloudflare بعد."},{status:503,headers:cors});
   try {
    const body = await request.json();
