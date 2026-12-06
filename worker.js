@@ -21,7 +21,7 @@ export default {
    const body = await request.json();
    const message = typeof body.message === "string" ? body.message.trim() : "";
    if (!message || message.length > 4000) return Response.json({error:"اكتب سؤالاً لا يتجاوز 4000 حرف."},{status:400,headers:cors});
-   const result = await env.AI.run(env.AI_MODEL || "@cf/meta/llama-3.1-8b-instruct", {
+   const result = await env.AI.run(env.AI_MODEL || "@cf/meta/llama-3.1-8b-instruct-fast", {
     messages:[{role:"system",content:SYSTEM_PROMPT},{role:"user",content:message}],
     max_tokens:650, temperature:0.45
    });
