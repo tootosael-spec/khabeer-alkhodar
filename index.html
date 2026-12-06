@@ -29,22 +29,36 @@ async function ask(text){
  const answer=add('','bot');let full='';
  try{
   const r=await fetch('/api/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message:text,history:history.slice(-6)})});
-  if(!r.ok){let err={};try{err=await r.json()}catch{}throw new Error(err.error||'تعذر الاتصال')}
-  if(!r.body)throw new Error('المتصفح لا يدعم الرد المباشر');
-  const reader=r.body.getReader(),decoder=new TextDecoder();let buffer='';
-  while(true){
-   const {value,done}=await reader.read();if(done)break;
-   buffer+=decoder.decode(value,{stream:true});
-   const lines=buffer.split('\n');buffer=lines.pop()||'';
-   for(const line of lines){
-    if(!line.startsWith('data:'))continue;
-    const raw=line.slice(5).trim();if(!raw||raw==='[DONE]')continue;
+  const contentType=(r.headers.get('content-type')||'').toLowerCase();
+  if(!r.ok){
+   const errText=await r.text();let msg=errText;
+   try{const parsed=JSON.parse(errText);msg=parsed.error||errText}catch{}
+   throw new Error(msg||'تعذر الاتصال');
+  }
+  if(!r.body)throw new Error('المتصفح لا يدعم استقبال الرد');
+  if(contentType.includes('application/json')){
+   const data=await r.json();full=data.reply||data.response||data.message||data.error||'';
+   if(full){answer.textContent=full;chat.scrollTop=chat.scrollHeight}
+  }else{
+   const reader=r.body.getReader(),decoder=new TextDecoder();let buffer='';
+   const addPiece=(raw)=>{
+    raw=raw.trim();if(!raw||raw==='[DONE]')return;
+    if(raw.startsWith('data:'))raw=raw.slice(5).trim();
+    if(!raw||raw==='[DONE]')return;
     try{
-     const item=JSON.parse(raw);
+     const item=JSON.parse(raw);if(item.error)throw new Error(item.error);
      const piece=item.response??item.choices?.[0]?.delta?.content??item.choices?.[0]?.message?.content??item.output?.[0]?.content?.[0]?.text??'';
      if(typeof piece==='string'&&piece){full+=piece;answer.textContent=full;chat.scrollTop=chat.scrollHeight}
-    }catch{}
+    }catch(err){if(err instanceof SyntaxError)return;throw err}
+   };
+   while(true){
+    const {value,done}=await reader.read();if(done)break;
+    buffer+=decoder.decode(value,{stream:true});
+    const events=buffer.split(/\r?\n\r?\n/);buffer=events.pop()||'';
+    for(const event of events)for(const line of event.split(/\r?\n/))if(line.startsWith('data:'))addPiece(line.slice(5));
    }
+   buffer+=decoder.decode();
+   if(buffer.trim())for(const line of buffer.split(/\r?\n/))if(line.startsWith('data:'))addPiece(line.slice(5));
   }
   if(!full)throw new Error('وصل رد فارغ من النموذج');
   lastAnswer=full;history.push({role:'user',content:text},{role:'assistant',content:full});history=history.slice(-6);
